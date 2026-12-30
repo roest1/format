@@ -1,0 +1,36 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  rules:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Every rule and setting is written down
+        run: uv run python tests/check_rules.py
+      # The hook as another repo gets it: installed from a commit, not run from the work tree.
+      - name: The hook installs, and passes on this repo
+        run: uvx pre-commit@4.7.0 try-repo . markdown --all-files
+
+  # The one required check. A skipped job counts as passing, so this runs always.
+  ci-ok:
+    name: ci ok
+    if: always()
+    needs: [rules]
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          [ "${{ needs.rules.result }}" = success ] || { echo "rules: ${{ needs.rules.result }}"; exit 1; }

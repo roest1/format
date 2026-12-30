@@ -1,0 +1,6 @@
+.venv/
+__pycache__/
+*.egg-info/
+build/
+# pre-commit installs with pip, which ignores it.
+uv.lock

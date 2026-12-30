@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "roest-format"
+version = "0.1.0"
+description = "One person's formatting rules, as pre-commit hooks"
+requires-python = ">=3.9"
+license = "MIT"
+# Exact, because an upgrade can change what a rule does. CI fails a bump that adds a rule or a
+# setting markdown.toml does not list.
+dependencies = ["rumdl==0.4.5"]
+
+[project.scripts]
+roest-format-markdown = "roest_format:markdown"
+
+[tool.setuptools]
+packages = ["roest_format"]
+
+[tool.setuptools.package-data]
+roest_format = ["*.toml"]

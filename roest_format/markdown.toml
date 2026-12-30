@@ -1,0 +1,447 @@
+# Every Markdown rule rumdl has, each off until its line in `enable` is uncommented.
+# The rule list is all that runs: with every line commented out, nothing is checked or changed.
+# What a rule does, with examples: `uv run rumdl rule MD022`, or https://rumdl.dev/md022/
+
+[global]
+enable = [
+  # ======================================================================
+  # THE FORMATTER FIXES THESE
+  # The hook rewrites the file. Commit again and it passes.
+  # ======================================================================
+  # "MD001", # Heading levels should only increment by one level at a time
+  # "MD003", # Heading style
+  # "MD004", # Use consistent style for unordered list markers
+  # "MD005", # List indentation should be consistent
+  # "MD007", # Unordered list indentation
+  # "MD009", # Trailing spaces should be removed
+  # "MD010", # No tabs
+  # "MD011", # Reversed link syntax
+  # "MD012", # Multiple consecutive blank lines
+  # "MD014", # Commands in code blocks should show output
+  # "MD018", # No space after hash in heading
+  # "MD019", # Multiple spaces after hash in heading
+  # "MD020", # No space inside hashes on closed heading
+  # "MD021", # Multiple spaces inside hashes on closed heading
+  # "MD022", # Headings should be surrounded by blank lines
+  # "MD023", # Headings must start at the beginning of the line
+  # "MD025", # Multiple top-level headings in the same document
+  # "MD026", # Trailing punctuation in heading
+  # "MD027", # Multiple spaces after quote marker (>)
+  # "MD029", # Ordered list marker value
+  # "MD031", # Fenced code blocks should be surrounded by blank lines
+  # "MD032", # Lists should be surrounded by blank lines
+  # "MD034", # No bare URLs - wrap URLs in angle brackets
+  # "MD035", # Horizontal rule style
+  # "MD038", # Spaces inside code span elements
+  # "MD039", # Spaces inside link text
+  # "MD040", # Code blocks should have a language specified
+  # "MD042", # No empty links
+  # "MD044", # Proper names should have the correct capitalization
+  # "MD047", # Files should end with a single newline character
+  # "MD048", # Code fence style should be consistent
+  # "MD049", # Emphasis style should be consistent
+  # "MD050", # Strong emphasis style should be consistent
+  # "MD055", # Table pipe style should be consistent
+  # "MD058", # Tables should be surrounded by blank lines
+  # "MD060", # Table columns should be consistently aligned
+  # "MD062", # Link destination should not have leading or trailing whitespace
+  # "MD063", # Heading capitalization
+  # "MD064", # Multiple consecutive spaces
+  # "MD065", # Horizontal rules should be surrounded by blank lines
+  # "MD069", # Duplicate list markers
+  # "MD070", # Nested code fence collision - use longer fence to avoid premature closure
+  # "MD071", # Blank line after frontmatter
+  # "MD072", # Frontmatter keys should be sorted alphabetically
+  # "MD073", # Table of Contents should match document headings
+  # "MD076", # List item spacing should be consistent
+  # "MD077", # List continuation content indentation
+  # "MD085", # Paragraph continuation lines should not be indented
+  # "MD088", # Quotes and dashes should be replaced with ASCII equivalents
+  # "MD089", # CJK letters and Latin letters or digits should be separated by a space
+  # "MD090", # Horizontal rules should not precede headings
+
+  # ======================================================================
+  # THE FORMATTER FIXES SOME OF THESE
+  # The hook fixes the clear cases and reports the rest for you to fix.
+  # ======================================================================
+  # "MD030", # Spaces after list markers should be consistent
+  # "MD046", # Code blocks should use a consistent style
+  # "MD054", # Link and image style should be consistent
+  # "MD056", # Table column count should be consistent
+  # "MD067", # Footnote definitions should appear in order of first reference
+  # "MD075", # Orphaned table rows or headerless pipe content
+  # "MD084", # Invisible or discouraged Unicode characters should be intentional
+  # "MD096", # Table rows should be sorted by a named column
+  # "MD099", # Prefer literal Unicode characters to character references
+  # "MD101", # Closing code fence should be indented like its opening fence
+
+  # ======================================================================
+  # ONLY THE LINTER CATCHES THESE
+  # The hook changes nothing and fails until you fix the line by hand.
+  # ======================================================================
+  # "MD013", # Line length should not be excessive (can fix, if you set reflow = true below)
+  # "MD024", # Multiple headings with the same content
+  # "MD028", # Blank line inside blockquote (can fix, if you set fix = true below)
+  # "MD033", # Inline HTML is not allowed (can fix, if you set fix = true below)
+  # "MD036", # Emphasis should not be used instead of a heading (can fix, if you set fix = true below)
+  # "MD037", # Spaces inside emphasis markers
+  # "MD041", # First line in file should be a top level heading (can fix, if you set fix = true below)
+  # "MD043", # Required heading structure
+  # "MD045", # Images should have alternate text (alt text)
+  # "MD051", # Link fragments should reference valid headings
+  # "MD052", # Reference links and images should use a reference that exists
+  # "MD053", # Link and image reference definitions should be needed
+  # "MD057", # Relative links should point to existing files
+  # "MD059", # Link text should be descriptive
+  # "MD061", # Forbidden terms
+  # "MD066", # Footnote validation
+  # "MD068", # Footnote definitions should not be empty
+  # "MD074", # MkDocs nav entries should point to existing files
+  # "MD078", # Executable Quarto chunks should have a label
+  # "MD079", # Quarto chunk labels must not contain whitespace
+  # "MD080", # Heading anchors must be unique
+  # "MD081", # Inline emphasis should not be excessive
+  # "MD082", # Headings should have content before the next heading
+  # "MD083", # Detect mojibake due to encoding issues
+  # "MD086", # Comments should be closed
+  # "MD087", # Inline disable comments should suppress something
+  # "MD091", # Markdown inside an HTML block renders as literal text
+  # "MD092", # Unresolved merge conflict markers
+  # "MD093", # Headings should not contain inline formatting
+  # "MD094", # File is not valid UTF-8
+  # "MD095", # Link destinations should not contain confusable non-ASCII characters
+  # "MD097", # Table headers should not contain inline formatting
+  # "MD098", # Disable comments should name explicit rules
+  # "MD100", # Avoid likely unnecessary punctuation escapes in prose
+  # "MD102", # Links should not cross a configured boundary
+]
+
+# How files are read. These are rumdl's defaults, written out so none is hidden.
+respect-gitignore = true
+editorconfig = false
+flavor = "standard"
+line-length = 80
+force-exclude = false
+fixable = []
+unfixable = []
+
+[code-block-tools]
+# Running other formatters on the code inside code blocks.
+enabled = false
+
+# ========================================================================
+# SETTINGS
+# A rule's settings apply only while the rule is on. The values are rumdl's defaults, except
+# where a comment says otherwise. A rule with no section here has no settings.
+#
+# Do not add an `enabled` key: it switches a rule on or off whatever the list above says.
+# ========================================================================
+
+[MD001]
+exdoc-headings = false
+front-matter-title = true
+
+[MD003]
+style = "consistent"
+
+[MD004]
+style = "consistent"
+
+[MD007]
+# No `indent`: rumdl ignores it, and warns, while style is "text-aligned".
+start-indent = 2
+start-indented = false
+style = "text-aligned"
+
+[MD009]
+br-spaces = 2
+hard-break-style = "preserve"
+list-item-empty-lines = false
+strict = false
+
+[MD010]
+code-blocks = false
+ignore-code-languages = []
+spaces-per-tab = 4
+
+[MD012]
+maximum = 1
+
+[MD013]
+abbreviations = []
+atomic-spans = true
+blockquotes = true
+bracket-display-math = false
+break-words = []
+cjk-soft-break = "space"
+code-blocks = true
+code-spans = true
+frontmatter = false
+headings = true
+ignore-link-urls = true
+length-mode = "visual"
+line-length = 80
+link-text-punctuation = "ignore"
+math-blocks = true
+paragraphs = true
+reflow = false
+reflow-break-code-spans = true
+reflow-break-link-text = false
+reflow-length-exemptions = false
+reflow-mode = "default"
+reflow-sentence-double-space = false
+require-sentence-capital = true
+stern = false
+strict = false
+tables = false
+
+[MD014]
+show-output = true
+
+[MD018]
+magiclink = false
+
+[MD022]
+allowed-at-start = true
+lines-above = 1
+lines-above-mode = "minimum"
+lines-below = 1
+
+[MD024]
+allow-different-link-anchors = true
+allow-different-nesting = false
+siblings-only = true
+
+[MD025]
+allow-document-sections = false
+allow-with-separators = false
+front-matter-title = "title"
+level = 1
+
+[MD026]
+punctuation = ".,;:!"
+
+[MD027]
+list-items = false
+
+[MD028]
+fix = false
+
+[MD029]
+style = "one-or-ordered"
+
+[MD030]
+ol-align-column = 0
+ol-multi = 1
+ol-single = 1
+ul-multi = 1
+ul-single = 1
+
+[MD031]
+list-items = true
+
+[MD032]
+allow-lazy-continuation = true
+
+[MD033]
+allowed-elements = []
+allowed-inside = []
+br-style = "trailing-spaces"
+disallowed-elements = []
+drop-attributes = ["target", "rel", "width", "height", "align", "class", "id", "style"]
+fix = false
+fix-mode = "conservative"
+strip-wrapper-elements = ["p"]
+
+[MD034]
+cjk-punctuation = false
+
+[MD035]
+style = "consistent"
+
+[MD036]
+fix = false
+heading-level = 2
+heading-style = "atx"
+punctuation = ".,;:!?"
+
+[MD040]
+allowed-languages = []
+custom-languages = []
+disallowed-languages = []
+preferred-aliases = {}
+style = "disabled"
+unknown-language-action = "ignore"
+
+[MD041]
+allow-preamble = false
+fix = false
+front-matter-title = "title"
+level = 1
+
+[MD043]
+headings = []
+match-case = false
+
+[MD044]
+code-blocks = false
+html-comments = true
+html-elements = true
+ignore-frontmatter-fields = []
+names = []
+whole-words = false
+
+[MD046]
+style = "consistent"
+
+[MD048]
+style = "consistent"
+
+[MD049]
+style = "consistent"
+
+[MD050]
+style = "consistent"
+
+[MD051]
+anchor-style = "github"
+check-frontmatter = false
+html-comments = false
+ignore-case = true
+ignore-frontmatter-fields = []
+
+[MD052]
+ignore = []
+shortcut-syntax = false
+
+[MD053]
+ignored-definitions = []
+
+[MD054]
+autolink = true
+collapsed = true
+full = true
+inline = true
+preferred-style = "auto"
+shortcut = true
+url-inline = true
+
+[MD055]
+style = "consistent"
+
+[MD057]
+absolute-links = "ignore"
+check-frontmatter = false
+compact-paths = false
+html-comments = false
+ignore-frontmatter-fields = []
+ignore-patterns = []
+roots = []
+search-paths = []
+self-referential-links = false
+
+[MD058]
+list-items = true
+minimum-after = 1
+minimum-before = 1
+
+[MD059]
+prohibited-texts = ["click here", "here", "link", "more"]
+
+[MD060]
+aligned-delimiter = false
+column-align = "auto"
+empty-cell = "single"
+loose-last-column = false
+max-width = 0
+# Not the default, "any": cells are never padded to line up, so one long cell cannot widen
+# every row.
+style = "compact"
+
+[MD061]
+case-sensitive = true
+terms = []
+
+[MD063]
+ignore-words = []
+lowercase-words = ["a", "an", "and", "as", "at", "but", "by", "for", "from", "in", "into", "nor", "of", "off", "on", "or", "per", "so", "the", "to", "up", "via", "with", "yet"]
+max-level = 6
+min-level = 1
+preserve-cased-words = true
+sentence-case-restart-after = []
+style = "title-case"
+
+[MD064]
+allow-sentence-double-space = false
+
+[MD072]
+required-keys = []
+
+[MD073]
+enforce-order = true
+indent = 2
+max-level = 4
+min-level = 2
+
+[MD074]
+absolute-links = "ignore"
+not-found = "warn"
+omitted-files = "ignore"
+
+[MD076]
+allow-loose-continuation = false
+style = "consistent"
+
+[MD077]
+style = "any"
+
+[MD080]
+anchor-style = "github"
+levels = [1, 2, 3, 4, 5, 6]
+
+[MD081]
+targets = "strong"
+
+[MD082]
+allow-parent-headings = false
+level = 1
+
+[MD083]
+ignore = []
+ignore-code-blocks = true
+
+[MD084]
+allow = []
+strict = false
+
+[MD088]
+allow = []
+check-frontmatter = false
+code-blocks = false
+normalize-dashes = false
+normalize-quotes = true
+normalize-spaces = false
+
+[MD089]
+symbols-after-cjk = "-+'\"([¥$"
+symbols-before-cjk = "-+;:'\"°%$)]"
+
+[MD093]
+code = true
+emphasis = true
+strong = true
+
+[MD096]
+order = "asc"
+
+[MD097]
+code = true
+emphasis = true
+strong = true
+
+[MD099]
+allow = []
+numeric = true
+
+[MD102]
+boundaries = []

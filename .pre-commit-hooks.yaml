@@ -1,0 +1,6 @@
+- id: markdown
+  name: markdown
+  description: Fix Markdown by the rules turned on in roest_format/markdown.toml
+  entry: roest-format-markdown
+  language: python
+  types: [markdown]
