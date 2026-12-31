@@ -44,3 +44,27 @@ Then run `uvx pre-commit install` once in each clone. In CI, run
 
 Every rule and setting rumdl has is written in that file, and
 [`check_rules.py`](tests/check_rules.py) fails if one is missing.
+
+## Decide on every rule
+
+[`review/nvim.py`](review/nvim.py) writes one Markdown file per rule and opens them in Neovim.
+A rule's file shows what the hook does to a sample with only that rule on, what the rule reports
+in the repos you name, and what Prettier, mdformat, markdownlint and remark-lint make of the same
+sample.
+
+```bash
+(cd review && bun install)
+uv run --group review python review/nvim.py ~/path/to/repos
+```
+
+Each file has an `on` box and an `off` box. Enter on a box ticks it and saves, and a save applies
+the file: a rule ticked on is uncommented in [`markdown.toml`](roest_format/markdown.toml), a
+setting changed in the file is written there, and the decision goes to `decisions.toml` with the
+reason typed after `Why:`. The first file lists every rule, how far along you are, and the keys.
+
+A fork, meaning a clone with an `upstream` remote, is left out of the counts, because its Markdown is
+other people's. To include one, name its own path as well: `~/path/to/repos ~/path/to/repos/fork`.
+
+The files quote lines from the repos scanned, so they are written to
+`~/.cache/roest-format/review`, not into this repo. Afterwards, run
+`uv run python tests/check_rules.py`.

@@ -1,0 +1,15 @@
+{
+  "name": "roest-format-review",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "markdownlint": "0.42.2",
+    "prettier": "3.10.3",
+    "remark": "15.0.1",
+    "remark-frontmatter": "5.0.0",
+    "remark-gfm": "4.0.1",
+    "remark-preset-lint-consistent": "6.0.1",
+    "remark-preset-lint-markdown-style-guide": "6.0.1",
+    "remark-preset-lint-recommended": "7.0.1"
+  }
+}
