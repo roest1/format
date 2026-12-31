@@ -33,7 +33,8 @@ Then run `uvx pre-commit install` once in each clone. In CI, run
    ```
 
 2. Uncomment its line in [`markdown.toml`](roest_format/markdown.toml), and check its settings
-   further down the file.
+   further down the file. Record the decision in [`decisions.toml`](decisions.toml), with why.
+   [Going through the rules in Neovim](#decide-on-every-rule) does both.
 3. See what it would change, without changing anything:
 
    ```bash
@@ -43,7 +44,8 @@ Then run `uvx pre-commit install` once in each clone. In CI, run
 4. Merge it, then tag the commit. A repo gets the rule when it moves to that tag.
 
 Every rule and setting rumdl has is written in that file, and
-[`check_rules.py`](tests/check_rules.py) fails if one is missing.
+[`check_rules.py`](tests/check_rules.py) fails if one is missing, or if a rule is on or off there and
+`decisions.toml` says otherwise.
 
 ## Decide on every rule
 
@@ -59,7 +61,7 @@ uv run --group review python review/nvim.py ~/path/to/repos
 
 Each file has an `on` box and an `off` box. Enter on a box ticks it and saves, and a save applies
 the file: a rule ticked on is uncommented in [`markdown.toml`](roest_format/markdown.toml), a
-setting changed in the file is written there, and the decision goes to `decisions.toml` with the
+setting changed in the file is written there, and the decision goes to [`decisions.toml`](decisions.toml) with the
 reason typed after `Why:`. The first file lists every rule, how far along you are, and the keys.
 
 A fork, meaning a clone with an `upstream` remote, is left out of the counts, because its Markdown is

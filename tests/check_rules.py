@@ -10,7 +10,9 @@ import sys
 import tomllib
 from pathlib import Path
 
-CONFIG = Path(__file__).parent.parent / "roest_format" / "markdown.toml"
+REPO = Path(__file__).parent.parent
+CONFIG = REPO / "roest_format" / "markdown.toml"
+DECISIONS = REPO / "decisions.toml"
 TITLES = {
     "THE FORMATTER FIXES THESE": "Always",
     "THE FORMATTER FIXES SOME OF THESE": "Sometimes",
@@ -64,6 +66,20 @@ for table, settings in defaults.items():
         if key == "enabled" or (table == "global" and key in UNLISTED) or (table, key) == ("MD007", "indent"):
             continue
         problems.append(f"{table}.{key} is rumdl's default and not written down")
+
+# A rule switched by hand in one file and not the other leaves a reason that argues for the
+# opposite of what the hook does.
+on = set(config["global"]["enable"])
+decisions = tomllib.loads(DECISIONS.read_text())
+problems += [f"{code} is on, and decisions.toml has no decision for it" for code in on - decisions.keys()]
+for code, entry in decisions.items():
+    decision = entry.get("decision")
+    if code not in known:
+        problems.append(f"{code} is in decisions.toml but rumdl has no such rule")
+    elif decision not in ("on", "off", "later"):
+        problems.append(f"{code} has the decision {decision!r} in decisions.toml, not on, off or later")
+    elif (decision == "on") != (code in on):
+        problems.append(f"{code} is {decision!r} in decisions.toml and {'on' if code in on else 'off'} in markdown.toml")
 
 print("\n".join(sorted(problems)) or f"{len(listed)} rules listed, {len(config['global']['enable'])} on")
 sys.exit(bool(problems))
