@@ -1,6 +1,6 @@
 # Every Markdown rule rumdl has, each off until its line in `enable` is uncommented.
 # The rule list is all that runs: with every line commented out, nothing is checked or changed.
-# What a rule does, with examples: `uv run rumdl rule MD022`, or https://rumdl.dev/md022/
+# What a rule does, with examples: `uv run rumdl rule MD022 --explain`, or https://rumdl.dev/md022/
 
 [global]
 enable = [

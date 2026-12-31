@@ -26,15 +26,21 @@ Then run `uvx pre-commit install` once in each clone. In CI, run
 
 ## Turn on a rule
 
-1. Uncomment its line in [`markdown.toml`](roest_format/markdown.toml), and check its settings
+1. Read what it does, with examples and its settings:
+
+   ```bash
+   uv run rumdl rule MD022 --explain
+   ```
+
+2. Uncomment its line in [`markdown.toml`](roest_format/markdown.toml), and check its settings
    further down the file.
-2. See what it would change, without changing anything:
+3. See what it would change, without changing anything:
 
    ```bash
    uv run rumdl check --diff --no-cache --config roest_format/markdown.toml ~/path/to/a/repo
    ```
 
-3. Merge it, then tag the commit. A repo gets the rule when it moves to that tag.
+4. Merge it, then tag the commit. A repo gets the rule when it moves to that tag.
 
 Every rule and setting rumdl has is written in that file, and
 [`check_rules.py`](tests/check_rules.py) fails if one is missing.
