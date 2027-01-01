@@ -99,6 +99,11 @@ def cell(text: object) -> str:
     return " ".join(str(text).split()).replace("|", "\\|")
 
 
+def count(number: int, noun: str) -> str:
+    """"1 hit", "2 hits", "1,204 hits"."""
+    return f"{number:,} {noun}{'' if number == 1 else 's'}"
+
+
 def code(value: object) -> str:
     return "unset" if value is None else f"`{toml_value(value)}`"
 
@@ -283,9 +288,9 @@ def impact_section(state: dict, rule: dict) -> list[str]:
     total = totals(rule["impact"], excluded)
     scanned = len(state["repos"]) - len(excluded)
     if not total["hits"]:
-        return [*lines, f"0 hits in {scanned} repos. Turning this rule on changes nothing in them today."]
+        return [*lines, f"0 hits in {count(scanned, 'repo')}. Turning this rule on changes nothing there today."]
     lines += [
-        f"**{total['hits']:,} hits** in {total['files']:,} files, across {scanned} repos. "
+        f"**{count(total['hits'], 'hit')}** in {count(total['files'], 'file')}, across {count(scanned, 'repo')}. "
         f"The hook fixes {total['fixable']:,} and leaves {total['hits'] - total['fixable']:,} for you.",
         "",
         "| Repo | Hits | Files | |",
@@ -305,7 +310,7 @@ def impact_section(state: dict, rule: dict) -> list[str]:
         lines.append(f"- {path}:{sample['line']} · {sample['message']}")
         # Indented six spaces: a code block inside the list item, so the quoted line stays literal.
         lines += ["", f"      {sample['text'][:SOURCE_WIDTH]}", ""]
-    return lines
+    return lines[:-1]
 
 
 def hit_list(hits: list[dict] | dict) -> list[str]:
@@ -447,7 +452,7 @@ def index_file(state: dict, config: dict, decisions: dict) -> str:
             members = [c for c in codes if state["rules"][c]["category"] == topic]
             done = sum(status(c) in ("on", "off") for c in members)
             lines += ["", f"### {topic}: {done} of {len(members)} decided", ""]
-        hits = f"{totals(rule['impact'], state['excluded'])['hits']:,} hits · " if state["repos"] else ""
+        hits = f"{count(totals(rule['impact'], state['excluded'])['hits'], 'hit')} · " if state["repos"] else ""
         reason = decisions.get(code_, {}).get("reason")
         lines.append(f"- {GLYPH[status(code_)]} {code_} {rule['name']} · {hits}{FIX[rule['fix']]}" + (f" · {reason}" if reason else ""))
     if state["repos"]:
@@ -463,7 +468,7 @@ def index_file(state: dict, config: dict, decisions: dict) -> str:
         ]
         for repo in sorted(state["repos"]):
             hits = sum(rule["impact"]["repos"].get(repo, {}).get("hits", 0) for rule in state["rules"].values())
-            lines.append(f"- [{' ' if repo in state['excluded'] else 'x'}] {repo} · {hits:,} hits with every rule on")
+            lines.append(f"- [{' ' if repo in state['excluded'] else 'x'}] {repo} · {count(hits, 'hit')} with every rule on")
     return "\n".join(lines) + "\n"
 
 
@@ -579,7 +584,10 @@ def save(path: Path) -> int:
 def main() -> None:
     if sys.argv[1:2] == ["save"]:
         sys.exit(save(Path(sys.argv[2]).resolve()))
-    write_all(build([Path(arg) for arg in sys.argv[1:]]))
+    paths = [Path(arg) for arg in sys.argv[1:]]
+    if missing := [str(path) for path in paths if not path.expanduser().is_dir()]:
+        sys.exit(f"Not a folder: {', '.join(missing)}")
+    write_all(build(paths))
     print(f"Wrote {OUT}", flush=True)
     env = {**os.environ, "FORMAT_REVIEW_DIR": str(OUT), "FORMAT_REVIEW_PYTHON": sys.executable, "FORMAT_REVIEW_SCRIPT": str(Path(__file__).resolve())}
     if os.environ.get("FORMAT_REVIEW_NO_EDITOR"):

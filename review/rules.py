@@ -195,6 +195,10 @@ def reported_examples(examples: dict[str, list[dict]]) -> dict[str, set[int]]:
             for index, example in enumerate(items):
                 Path(folder, f"{code}-{index}.md").write_text(example["text"])
         found = rumdl("check", "--no-cache", "--config", config, "--output-format", "json-lines", folder)
+    # 1 is "found something". Anything else read as "no rule reports anything" would open every
+    # page on the wrong example and call every rule quiet.
+    if found.returncode not in (0, 1):
+        raise RuntimeError(f"rumdl could not run the rules' examples: {found.stderr.strip()[-400:]}")
     reported: dict[str, set[int]] = {code: set() for code in codes}
     for line in found.stdout.splitlines():
         hit = json.loads(line)
@@ -219,7 +223,11 @@ def default_rules() -> set[str]:
     with tempfile.TemporaryDirectory() as folder:
         Path(folder, "empty.md").write_text("")
         result = rumdl("check", "--no-config", "--no-cache", "--verbose", folder)
-    return set(re.findall(r"^\s+- (MD\d+) \(", result.stdout + result.stderr, re.M))
+    found = set(re.findall(r"^\s+- (MD\d+) \(", result.stdout + result.stderr, re.M))
+    if not found:
+        # Every page would say "opt-in in rumdl", which is wrong for most rules.
+        raise RuntimeError("`rumdl check --verbose` no longer lists its enabled rules as `- MD001 (…)`")
+    return found
 
 
 def first_paragraph(doc: str, heading: str) -> str:
@@ -276,12 +284,26 @@ def listed_fixes() -> dict[str, str]:
 
 def node_catalog() -> dict:
     """What the JavaScript tools ship, or `{"error": …}` when they are not installed."""
-    if not (HERE / "node_modules").exists():
-        return {"error": "Not installed. Run `bun install` in review/."}
+    if problem := node_missing():
+        return {"error": problem}
     result = subprocess.run(["node", str(HERE / "compare.mjs"), "--catalog"], capture_output=True, text=True)
     if result.returncode:
-        return {"error": result.stderr.strip().splitlines()[-1]}
+        return {"error": last_line(result.stderr)}
     return json.loads(result.stdout)
+
+
+def node_missing() -> str | None:
+    """Why compare.mjs cannot run, or None when it can."""
+    if not shutil.which("node"):
+        return "node is not installed."
+    if not (HERE / "node_modules").exists():
+        return "Not installed. Run `bun install` in review/."
+    return None
+
+
+def last_line(stderr: str) -> str:
+    """The line of a failed command's output that names the error, which Node prints last."""
+    return (stderr.strip().splitlines() or ["it failed and said nothing"])[-1]
 
 
 def load_state() -> dict:
@@ -389,16 +411,16 @@ def run_rule(code: str, settings: dict, text: str) -> dict:
 def compare(text: str) -> dict:
     """What Prettier, mdformat, markdownlint and remark-lint do with `text`, each with its defaults."""
     result: dict = {}
-    if (HERE / "node_modules").exists():
+    if problem := node_missing():
+        result["nodeError"] = problem
+    else:
         node = subprocess.run(
             ["node", str(HERE / "compare.mjs")], input=json.dumps({"text": text}), capture_output=True, text=True
         )
         if node.returncode:
-            result["nodeError"] = node.stderr.strip().splitlines()[-1]
+            result["nodeError"] = last_line(node.stderr)
         else:
             result = json.loads(node.stdout)
-    else:
-        result["nodeError"] = "Prettier, markdownlint and remark-lint are not installed. Run `bun install` in review/."
     try:
         import mdformat
 
@@ -448,7 +470,12 @@ def find_repos(paths: list[Path]) -> tuple[dict[str, Path], int]:
         elif git.is_file():
             skipped += 1
         elif depth < REPO_SEARCH_DEPTH:
-            for child in sorted(folder.iterdir()):
+            try:
+                children = sorted(folder.iterdir())
+            except OSError as error:
+                print(f"Left out {folder}: {error.strerror}.", file=sys.stderr, flush=True)
+                return
+            for child in children:
                 if child.is_dir() and not child.name.startswith("."):
                     walk(child, depth + 1)
 

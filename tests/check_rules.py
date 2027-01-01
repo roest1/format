@@ -73,7 +73,7 @@ on = set(config["global"]["enable"])
 decisions = tomllib.loads(DECISIONS.read_text())
 problems += [f"{code} is on, and decisions.toml has no decision for it" for code in on - decisions.keys()]
 for code, entry in decisions.items():
-    decision = entry.get("decision")
+    decision = entry.get("decision") if isinstance(entry, dict) else None
     if code not in known:
         problems.append(f"{code} is in decisions.toml but rumdl has no such rule")
     elif decision not in ("on", "off", "later"):

@@ -150,9 +150,12 @@ local function enter()
     return
   end
 
-  local path, lnum = line:match '(~?/[^%s:]+):(%d+)'
+  -- An example from a repo: "- ~/path/to/file.md:12 · message". Only at the start of a list item,
+  -- so a URL with a port in rumdl's documentation is not taken for a file and a line.
+  local path, lnum = line:match '^%- (~?/.-):(%d+) · '
   if path then
-    open(vim.fn.expand(path))
+    -- Not `expand()`: it would also rewrite a `%` or a `#` in the path.
+    open(vim.fs.normalize(path))
     pcall(vim.api.nvim_win_set_cursor, 0, { tonumber(lnum), 0 })
     return
   end
@@ -208,6 +211,11 @@ vim.api.nvim_create_autocmd('BufWritePost', {
   group = group,
   callback = function(args)
     if not ours(args.buf) then return end
+    -- Said first, because a save that counts hits under each choice of a setting takes seconds,
+    -- and Neovim takes no keys until it is done.
+    -- `unsilent`, because Enter on a box saves with `:silent`.
+    vim.cmd [[unsilent echo 'Applying…']]
+    vim.cmd.redraw()
     local result = vim.system({ python, script, 'save', vim.api.nvim_buf_get_name(args.buf) }, { text = true }):wait()
     local message = vim.trim(result.stdout or '')
     if result.code ~= 0 and result.code ~= 2 then message = vim.trim(result.stderr or '') end

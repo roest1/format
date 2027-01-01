@@ -59,6 +59,8 @@ sample.
 uv run --group review python review/nvim.py ~/path/to/repos
 ```
 
+It needs Neovim, Node and Python 3.11 or later.
+
 Each file has an `on` box and an `off` box. Enter on a box ticks it and saves, and a save applies
 the file: a rule ticked on is uncommented in [`markdown.toml`](roest_format/markdown.toml), a
 setting changed in the file is written there, and the decision goes to
