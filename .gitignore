@@ -4,3 +4,5 @@ __pycache__/
 build/
 # pre-commit installs with pip, which ignores it.
 uv.lock
+# What review/nvim.py compares rumdl with. `bun install` in review/ puts it back.
+review/node_modules/

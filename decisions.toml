@@ -1,0 +1,5 @@
+# What was decided about each rumdl rule, and why. `review/nvim.py` writes this file when a rule's
+# page is saved. What the hook runs is in `roest_format/markdown.toml`, settings included.
+#
+# decision: "on", "off", or "later" for a rule with a note and no decision. A rule with no entry
+# has neither.

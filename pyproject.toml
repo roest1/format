@@ -20,3 +20,14 @@ packages = ["roest_format"]
 
 [tool.setuptools.package-data]
 roest_format = ["*.toml"]
+
+# What review/nvim.py compares rumdl with. The hook does not get them: pre-commit installs
+# with pip, which leaves dependency groups out. Exact, so the comparison a decision was made on
+# can be seen again. The marker is the Python that script needs, for `tomllib`: the hook itself
+# still installs on 3.9, which these packages do not support.
+[dependency-groups]
+review = [
+  "mdformat==1.0.0; python_version >= '3.11'",
+  "mdformat-frontmatter==2.3.0; python_version >= '3.11'",
+  "mdformat-gfm==1.0.0; python_version >= '3.11'",
+]
