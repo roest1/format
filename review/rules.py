@@ -2,7 +2,7 @@
 
 `nvim.py` draws this for the reader. Here is what it draws from: rumdl's own account of its rules,
 one rule run on one text, what Prettier, mdformat, markdownlint and remark-lint make of the same
-text, a scan of whole repos, and `decisions.toml`.
+text, a scan of the files the hook would be given in whole repos, and `decisions.toml`.
 """
 
 from __future__ import annotations
@@ -39,9 +39,16 @@ RUMDL = shutil.which("rumdl", path=str(Path(sys.executable).parent)) or shutil.w
 SAMPLES_PER_REPO = 3
 # How deep below a path on the command line a repo is looked for: `~/github/orgs/<org>/<repo>`.
 REPO_SEARCH_DEPTH = 3
-# Bytes one scan may use. A scan of my repos needs well under 1 GB, but rumdl's MD060 copies a whole
-# table for each of its rows (0.5.0, 2026-12-31): one table of 10,753 rows would take about 21 GB.
+# Bytes one rumdl run of a scan may use. A scan of my repos needs well under 1 GB, but rumdl's MD060
+# copies a whole table for each of its rows (0.4.5, 2026-12-31): one table of 10,753 rows would take
+# about 21 GB.
 SCAN_MEMORY = 4 * 1024**3
+# What pre-commit counts as Markdown, so what the hook is given: its `markdown` type is these two
+# extensions in any case (identify 2.6.20, 2027-01-01). rumdl alone also reads .mdx, .qmd and .Rmd.
+HOOK_EXTENSIONS = (".md", ".markdown")
+# Bytes of file paths given to one rumdl run. Linux allows about 2 MB of arguments and macOS 1 MB;
+# this leaves room for the environment, which counts toward the same limit.
+ARGUMENT_BYTES = 256 * 1024
 
 
 def rumdl(*args: str, stdin: str | None = None) -> subprocess.CompletedProcess[str]:
@@ -424,16 +431,17 @@ def find_repos(paths: list[Path]) -> tuple[dict[str, Path], int]:
     parent = Path(os.path.commonpath(paths))
     if len(paths) == 1 and (paths[0] / ".git").exists():
         parent = parent.parent
-    repos, skipped = {}, 0
+    repos, skipped, forks = {}, 0, 0
 
     def is_fork(folder: Path) -> bool:
         remotes = subprocess.run(["git", "-C", str(folder), "remote"], capture_output=True, text=True).stdout
         return "upstream" in remotes.split()
 
     def walk(folder: Path, depth: int) -> None:
-        nonlocal skipped
+        nonlocal skipped, forks
         git = folder / ".git"
         if git.is_dir() and folder not in paths and is_fork(folder):
+            forks += 1
             print(f"Left out {folder}: a fork. Name it on the command line to scan it.", file=sys.stderr, flush=True)
         elif git.is_dir():
             repos[str(folder.relative_to(parent))] = folder
@@ -445,64 +453,104 @@ def find_repos(paths: list[Path]) -> tuple[dict[str, Path], int]:
                     walk(child, depth + 1)
 
     for path in paths:
-        before = len(repos)
+        found = len(repos) + skipped + forks
         walk(path, 0)
-        if len(repos) == before and not (path / ".git").is_file():
-            # Not a clone and none below it: still Markdown someone asked about.
+        if len(repos) + skipped + forks == found:
+            # Not a clone and none below it: still Markdown someone asked about. Not when a fork or
+            # a worktree was found there: scanning the folder would count what was just left out.
             repos[str(path.relative_to(parent)) if path != parent else path.name] = path
     return repos, skipped
+
+
+def hook_files(root: Path) -> list[str] | None:
+    """The files below `root` that the hook would be given: tracked by git, and Markdown to pre-commit.
+
+    None when `root` is in no git clone. A scan of the folder itself would also count untracked
+    files, submodules and the other extensions rumdl reads, none of which the hook ever sees.
+    """
+    listed = subprocess.run(["git", "-C", str(root), "ls-files", "-z"], capture_output=True, text=True)
+    if listed.returncode:
+        return None
+    paths = (os.path.join(root, name) for name in listed.stdout.split("\0") if name.lower().endswith(HOOK_EXTENSIONS))
+    # Not a symlink, which pre-commit does not count as Markdown, nor a file deleted but not yet
+    # committed, which rumdl would stop on.
+    return [path for path in paths if os.path.isfile(path) and not os.path.islink(path)]
+
+
+def batches(targets: list[str]) -> list[list[str]]:
+    """`targets` in order, split so that each part fits on one command line."""
+    parts: list[list[str]] = [[]]
+    size = 0
+    for target in targets:
+        if parts[-1] and size + len(target.encode()) + 1 > ARGUMENT_BYTES:
+            parts.append([])
+            size = 0
+        parts[-1].append(target)
+        size += len(target.encode()) + 1
+    return parts
 
 
 def scan(repos: dict[str, Path], codes: list[str], overrides: dict[str, dict]) -> dict[str, dict]:
     """For each rule, per repo: hits, files hit and fixable hits, with a few sample hits.
 
-    Raises ScanFailed if rumdl did not finish, because the hits read until then look like a count.
+    Only the files the hook would be given are read (`hook_files`), or every Markdown file rumdl
+    finds in a folder that is no git clone. Raises ScanFailed if rumdl did not finish, because the
+    hits read until then look like a count.
     """
     if not repos:
         return {}
     by_length = sorted(repos.items(), key=lambda item: -len(str(item[1])))
     rules: dict[str, dict] = {code: {"repos": {}, "samples": []} for code in codes}
     files: dict[tuple[str, str], set[str]] = {}
-    with config_file(codes, overrides) as config, tempfile.TemporaryFile("w+") as errors:
-        process = subprocess.Popen(
-            # Full paths, because rumdl otherwise names a file below its working folder by a
-            # relative path, which would match no repo.
-            ["prlimit", f"--data={SCAN_MEMORY}", "--"]
-            + [RUMDL, "check", "--no-cache", "--show-full-path", "--config", config, "--output-format", "json-lines"]
-            + [str(root) for root in repos.values()],
-            stdout=subprocess.PIPE,
-            stderr=errors,
-            text=True,
-        )
-        assert process.stdout is not None
-        for line in process.stdout:
-            hit = json.loads(line)
-            name, root = next(((name, root) for name, root in by_length if hit["file"].startswith(f"{root}/")), (None, None))
-            if name is None or hit["rule"] not in rules:
-                continue
-            rule = rules[hit["rule"]]
-            counts = rule["repos"].setdefault(name, {"hits": 0, "files": 0, "fixable": 0, "kept": 0})
-            counts["hits"] += 1
-            counts["fixable"] += bool(hit.get("fixable"))
-            files.setdefault((hit["rule"], name), set()).add(hit["file"])
-            if counts["kept"] < SAMPLES_PER_REPO:
-                counts["kept"] += 1
-                rule["samples"].append(
-                    {
-                        "repo": name,
-                        "file": hit["file"][len(str(root)) + 1 :],
-                        "line": hit["line"],
-                        "message": hit["message"],
-                        "fixable": bool(hit.get("fixable")),
-                    }
+    targets: list[str] = []
+    for root in repos.values():
+        tracked = hook_files(root)
+        targets += [str(root)] if tracked is None else tracked
+    # Without prlimit, which only Linux has, the scan still runs, with no cap.
+    capped = ["prlimit", f"--data={SCAN_MEMORY}", "--"] if shutil.which("prlimit") else []
+    with config_file(codes, overrides) as config:
+        for batch in batches(targets) if targets else []:
+            with tempfile.TemporaryFile("w+") as errors:
+                process = subprocess.Popen(
+                    # Full paths, because rumdl otherwise names a file below its working folder by a
+                    # relative path, which would match no repo.
+                    [*capped, RUMDL, "check", "--no-cache", "--show-full-path", "--config", config]
+                    + ["--output-format", "json-lines", "--", *batch],
+                    stdout=subprocess.PIPE,
+                    stderr=errors,
+                    text=True,
                 )
-        # 1 is "found something".
-        if process.wait() not in (0, 1):
-            errors.seek(0)
-            raise ScanFailed(f"rumdl did not finish (exit code {process.returncode}): {errors.read().strip()[-400:]}")
+                assert process.stdout is not None
+                for line in process.stdout:
+                    hit = json.loads(line)
+                    name, root = next(((name, root) for name, root in by_length if hit["file"].startswith(f"{root}/")), (None, None))
+                    if name is None or hit["rule"] not in rules:
+                        continue
+                    rule = rules[hit["rule"]]
+                    counts = rule["repos"].setdefault(name, {"hits": 0, "files": 0, "fixable": 0, "kept": 0})
+                    counts["hits"] += 1
+                    counts["fixable"] += bool(hit.get("fixable"))
+                    files.setdefault((hit["rule"], name), set()).add(hit["file"])
+                    if counts["kept"] < SAMPLES_PER_REPO:
+                        counts["kept"] += 1
+                        rule["samples"].append(
+                            {
+                                "repo": name,
+                                "file": hit["file"][len(str(root)) + 1 :],
+                                "line": hit["line"],
+                                "message": hit["message"],
+                                "fixable": bool(hit.get("fixable")),
+                            }
+                        )
+                # 1 is "found something".
+                if process.wait() not in (0, 1):
+                    errors.seek(0)
+                    raise ScanFailed(f"rumdl did not finish (exit code {process.returncode}): {errors.read().strip()[-400:]}")
     for (code, name), hit_files in files.items():
         rules[code]["repos"][name]["files"] = len(hit_files)
     for rule in rules.values():
+        # rumdl reads files in parallel, so its hits arrive in a different order each run.
+        rule["samples"].sort(key=lambda sample: (sample["repo"], sample["file"], sample["line"]))
         for sample in rule["samples"]:
             sample["text"] = source_line(repos[sample["repo"]] / sample["file"], sample["line"])
     return rules

@@ -297,7 +297,9 @@ def impact_section(state: dict, rule: dict) -> list[str]:
         lines.append(f"| {cell(repo)} | {counts['hits']:,} | {counts['files']:,} | {bar} |")
     lines += ["", "Examples. Enter on one opens the file at that line.", ""]
     home = str(Path.home())
-    for sample in [s for s in rule["impact"]["samples"] if s["repo"] not in excluded][:EXAMPLES_SHOWN]:
+    # In the table's order, so the examples come from the repos with the most hits.
+    rank = {repo: place for place, (repo, _) in enumerate(total["rows"])}
+    for sample in sorted((s for s in rule["impact"]["samples"] if s["repo"] in rank), key=lambda s: rank[s["repo"]])[:EXAMPLES_SHOWN]:
         path = f"{state['repos'][sample['repo']]}/{sample['file']}"
         path = "~" + path[len(home) :] if path.startswith(home + "/") else path
         lines.append(f"- {path}:{sample['line']} · {sample['message']}")
@@ -453,8 +455,9 @@ def index_file(state: dict, config: dict, decisions: dict) -> str:
             "",
             "## Repos scanned",
             "",
-            "Untick a repo whose Markdown is not yours to format, such as a fork, and save. Every count on every",
-            "page is worked out again without it."
+            "Counted: the `.md` and `.markdown` files git tracks in each, which are the ones the hook is given.",
+            "Untick a repo whose Markdown is not yours to format and save. Every count on every page is worked",
+            "out again without it."
             + (f" {state['skipped']} linked worktrees and submodules were skipped: they repeat a repo already here." if state["skipped"] else ""),
             "",
         ]

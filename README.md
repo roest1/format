@@ -61,11 +61,14 @@ uv run --group review python review/nvim.py ~/path/to/repos
 
 Each file has an `on` box and an `off` box. Enter on a box ticks it and saves, and a save applies
 the file: a rule ticked on is uncommented in [`markdown.toml`](roest_format/markdown.toml), a
-setting changed in the file is written there, and the decision goes to [`decisions.toml`](decisions.toml) with the
-reason typed after `Why:`. The first file lists every rule, how far along you are, and the keys.
+setting changed in the file is written there, and the decision goes to
+[`decisions.toml`](decisions.toml) with the reason typed after `Why:`. The first file lists every
+rule, how far along you are, and the keys.
 
-A fork, meaning a clone with an `upstream` remote, is left out of the counts, because its Markdown is
-other people's. To include one, name its own path as well: `~/path/to/repos ~/path/to/repos/fork`.
+A rule's count covers what the hook would be given in those repos: the `.md` and `.markdown` files
+git tracks. Untracked files, submodules and the other extensions rumdl reads, such as `.mdx`, are
+left out. So is a fork, meaning a clone with an `upstream` remote, because its Markdown is other
+people's. To include one, name its own path as well: `~/path/to/repos ~/path/to/repos/fork`.
 
 The files quote lines from the repos scanned, so they are written to
 `~/.cache/roest-format/review`, not into this repo. Afterwards, run
