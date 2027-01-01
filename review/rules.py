@@ -113,6 +113,14 @@ class config_file:
 # Decisions
 # ---------------------------------------------------------------------------------------------
 
+def replace(path: Path, text: str) -> None:
+    """Give `path` this text, all of it or none: written beside it and renamed, so a crash mid-write
+    cannot leave half a file."""
+    scratch = path.with_name(path.name + ".tmp")
+    scratch.write_text(text)
+    scratch.replace(path)
+
+
 def read_decisions() -> dict[str, dict]:
     return tomllib.loads(DECISIONS.read_text()) if DECISIONS.exists() else {}
 
@@ -123,10 +131,7 @@ def write_decisions(decisions: dict[str, dict]) -> None:
         lines += ["", *toml_table(code, decisions[code])]
     text = "\n".join(lines) + "\n"
     tomllib.loads(text)  # Never replace a readable file with one that is not.
-    # Written beside the target and renamed, so a crash mid-write cannot leave half a file.
-    scratch = DECISIONS.with_suffix(".toml.tmp")
-    scratch.write_text(text)
-    scratch.replace(DECISIONS)
+    replace(DECISIONS, text)
 
 
 def decide(code: str, decision: str | None, reason: str) -> None:

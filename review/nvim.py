@@ -22,7 +22,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from apply import set_enabled, set_setting
-from rules import CONFIG, FENCE, ScanFailed, closes, compare, decide, find_repos, load_state, read_decisions, run_rule, scan, toml_value
+from rules import CONFIG, FENCE, ScanFailed, closes, compare, decide, find_repos, load_state, read_decisions, replace, run_rule, scan, toml_value
 
 HERE = Path(__file__).resolve().parent
 OUT = Path(
@@ -177,7 +177,8 @@ def build(paths: list[Path]) -> dict:
         "rumdl": loaded["rumdl"],
         "repos": {name: str(path) for name, path in repos.items()},
         "skipped": skipped,
-        "excluded": json.loads(STATE.read_text()).get("excluded", []) if STATE.exists() else [],
+        # Kept from the last start, for the repos named again this time.
+        "excluded": [repo for repo in last_excluded() if repo in repos],
     }
     if repos:
         print(f"Scanning {len(repos)} repos with every rule on…", flush=True)
@@ -192,6 +193,14 @@ def build(paths: list[Path]) -> dict:
     with ThreadPoolExecutor(8) as pool:
         list(pool.map(finish, rules.values()))
     return state
+
+
+def last_excluded() -> list[str]:
+    """The repos unticked in the last session, or none if its state cannot be read."""
+    try:
+        return json.loads(STATE.read_text()).get("excluded", [])
+    except (OSError, ValueError):
+        return []
 
 
 def totals(impact: dict, excluded: list[str]) -> dict:
@@ -482,7 +491,8 @@ def write_all(state: dict, only: str | None = None) -> None:
     undecided = [c for c in state["order"] if c not in config["global"]["enable"] and decisions.get(c, {}).get("decision") != "off"]
     # What review.lua reads to move between rules: small, so it is not the whole state.
     (OUT / "status.json").write_text(json.dumps({"order": state["order"], "undecided": undecided}))
-    STATE.write_text(json.dumps(state))
+    # Every save starts by reading this file, so half of one would stop all the saves after it.
+    replace(STATE, json.dumps(state))
 
 
 # ---------------------------------------------------------------------------------------------
@@ -505,7 +515,9 @@ def save_rule(state: dict, code_: str, text: str) -> tuple[str, bool]:
     head = text.split("\n## ", 1)[0]
     on = bool(re.search(r"^- \[[xX]\] on\b", head, re.M))
     off = bool(re.search(r"^- \[[xX]\] off\b", head, re.M))
-    reason = (re.search(r"^Why:(.*)$", head, re.M) or ["", ""])[1].strip()
+    # To the next blank line, not the end of the line: an editor that wraps text as it is typed
+    # would otherwise lose all but the first line of a long reason.
+    reason = " ".join((re.search(r"^Why:(.*(?:\n.*\S.*)*)", head, re.M) or ["", ""])[1].split())
     problems, changes = [], []
 
     before = rule["sample"]
@@ -515,7 +527,9 @@ def save_rule(state: dict, code_: str, text: str) -> tuple[str, bool]:
 
     config_text = CONFIG.read_text()
     current = tomllib.loads(config_text).get(code_, {})
-    if block := block_after(text, "## Settings", "toml"):
+    # Only where the page has a settings block: without one, the first TOML after the heading is
+    # an example in rumdl's documentation.
+    if block := rule["settings"] and block_after(text, "## Settings", "toml"):
         try:
             wanted = {key: value for key, value in tomllib.loads(block[1]).get(code_, {}).items() if current.get(key) != value}
         except tomllib.TOMLDecodeError as error:
@@ -534,12 +548,13 @@ def save_rule(state: dict, code_: str, text: str) -> tuple[str, bool]:
     if on and off:
         problems.append("both boxes are ticked. Untick one and save again.")
     else:
-        decision = "on" if on else "off" if off else "later" if reason else None
         config_text = set_enabled(config_text, {code_: {"decision": "on" if on else "off"}}, changes)
-        decide(code_, decision, reason)
     tomllib.loads(config_text)  # Never replace a readable config with one that is not.
     if changes:
-        CONFIG.write_text(config_text)
+        replace(CONFIG, config_text)
+    # After the config, so a config that could not be written leaves no decision that disagrees.
+    if not (on and off):
+        decide(code_, "on" if on else "off" if off else "later" if reason else None, reason)
 
     settings_changed = any(change.startswith(f"{code_}.") for change in changes)
     count = bool(re.search(rf"^- \[[xX]\] {re.escape(COUNT_BOX)}", text, re.M))
@@ -559,10 +574,10 @@ def save_rule(state: dict, code_: str, text: str) -> tuple[str, bool]:
 
 def save_index(state: dict, text: str) -> str:
     """Apply the saved index: which repos count."""
-    boxes = dict((name, mark) for mark, name in re.findall(r"^- \[([ xX])\] (\S+) ·", text, re.M))
+    boxes = dict((name, mark) for mark, name in re.findall(r"^- \[([ xX])\] (.+?) ·", text, re.M))
     state["excluded"] = sorted(repo for repo in state["repos"] if boxes.get(repo, "x") == " ")
     write_all(state)
-    return f"Counting {len(state['repos']) - len(state['excluded'])} of {len(state['repos'])} repos."
+    return f"Counting {len(state['repos']) - len(state['excluded'])} of {count(len(state['repos']), 'repo')}."
 
 
 def save(path: Path) -> int:
